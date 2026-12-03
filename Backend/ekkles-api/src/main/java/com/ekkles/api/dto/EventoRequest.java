@@ -1,19 +1,13 @@
 package com.ekkles.api.dto;
 
-import com.ekkles.api.model.TipoEvento;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-
-import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 
 public record EventoRequest(
-        @NotBlank String titulo,
+        @NotBlank(message = "Título é obrigatório") String titulo,
         String descricao,
-        @NotNull LocalDate dataEvento,
-        @NotNull LocalTime horario,
+        LocalDateTime dataHora,
         String local,
-        @NotNull TipoEvento tipo,
-        @Positive Integer capacidade
+        Long departamentoId,
+        Long funcaoId
 ) {}

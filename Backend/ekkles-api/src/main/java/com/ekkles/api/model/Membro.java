@@ -1,40 +1,33 @@
 package com.ekkles.api.model;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
-
+import lombok.*;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "membros")
-@Getter
-@Setter
-@NoArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Membro {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 120)
+    @Column(nullable = false)
     private String nome;
 
-    @Column(name = "data_nascimento")
     private LocalDate dataNascimento;
 
-    @Column(length = 20)
     private String telefone;
 
-    @Column(length = 150)
     private String email;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false)
+    @Builder.Default
     private StatusMembro status = StatusMembro.ATIVO;
 
-    @Column(name = "receber_notificacoes", nullable = false)
+    @Builder.Default
     private boolean receberNotificacoes = true;
 
     @ManyToOne
@@ -42,6 +35,10 @@ public class Membro {
     private Departamento departamento;
 
     @OneToOne
-    @JoinColumn(name = "usuario_id", unique = true)
+    @JoinColumn(name = "usuario_id")
     private Usuario usuario;
+
+    @ManyToOne
+    @JoinColumn(name = "igreja_id")
+    private Igreja igreja;
 }

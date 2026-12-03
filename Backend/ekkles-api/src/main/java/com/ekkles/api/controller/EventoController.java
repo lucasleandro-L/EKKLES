@@ -1,56 +1,54 @@
 package com.ekkles.api.controller;
 
-import com.ekkles.api.dto.EventoRequest;
-import com.ekkles.api.dto.EventoResponse;
-import com.ekkles.api.model.StatusEvento;
-import com.ekkles.api.model.TipoEvento;
+import com.ekkles.api.dto.*;
 import com.ekkles.api.service.EventoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/eventos")
+@RequestMapping("/api/eventos")
 @RequiredArgsConstructor
 public class EventoController {
 
-    private final EventoService service;
-
-    @PostMapping
-    public ResponseEntity<EventoResponse> criar(@Valid @RequestBody EventoRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(req));
-    }
+    private final EventoService eventoService;
 
     @GetMapping
-    public List<EventoResponse> listar(
-            @RequestParam(required = false) TipoEvento tipo,
-            @RequestParam(required = false) StatusEvento status
+    public ResponseEntity<List<EventoResponse>> listar(
+            @RequestParam(required = false) Long membroId,
+            @RequestParam(defaultValue = "false") boolean apenasMeusDepartamentos
     ) {
-        return service.listar(tipo, status);
+        return ResponseEntity.ok(eventoService.listarEventos(membroId, apenasMeusDepartamentos));
     }
 
-    @GetMapping("/{id}")
-    public EventoResponse buscar(@PathVariable Long id) {
-        return service.buscarPorId(id);
+    @PostMapping
+    public ResponseEntity<EventoResponse> criar(@Valid @RequestBody EventoRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(eventoService.criar(request));
     }
 
-    @PutMapping("/{id}")
-    public EventoResponse atualizar(@PathVariable Long id, @Valid @RequestBody EventoRequest req) {
-        return service.atualizar(id, req);
+    @PostMapping("/{eventoId}/inscrever")
+    public ResponseEntity<Void> inscrever(
+            @PathVariable Long eventoId,
+            @RequestParam Long membroId
+    ) {
+        eventoService.inscreverMembro(eventoId, membroId);
+        return ResponseEntity.ok().build();
     }
 
-    @PatchMapping("/{id}/cancelar")
-    public EventoResponse cancelar(@PathVariable Long id) {
-        return service.cancelar(id);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> excluir(@PathVariable Long id) {
-        service.excluir(id);
+    @DeleteMapping("/{eventoId}/inscrever")
+    public ResponseEntity<Void> cancelarInscricao(
+            @PathVariable Long eventoId,
+            @RequestParam Long membroId
+    ) {
+        eventoService.cancelarInscricao(eventoId, membroId);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{eventoId}/inscritos")
+    public ResponseEntity<List<InscritoResumoResponse>> listarInscritos(@PathVariable Long eventoId) {
+        return ResponseEntity.ok(eventoService.listarInscritos(eventoId));
     }
 }

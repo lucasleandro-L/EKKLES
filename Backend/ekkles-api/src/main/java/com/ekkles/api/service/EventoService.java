@@ -1,89 +1,121 @@
 package com.ekkles.api.service;
 
-import com.ekkles.api.dto.EventoRequest;
-import com.ekkles.api.dto.EventoResponse;
-import com.ekkles.api.exception.RecursoNaoEncontradoException;
-import com.ekkles.api.exception.RegraDeNegocioException;
-import com.ekkles.api.model.Evento;
-import com.ekkles.api.model.StatusEvento;
-import com.ekkles.api.model.TipoEvento;
-import com.ekkles.api.repository.EventoRepository;
+import com.ekkles.api.dto.*;
+import com.ekkles.api.exception.*;
+import com.ekkles.api.model.*;
+import com.ekkles.api.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
-import java.time.LocalDate;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class EventoService {
 
-    private final EventoRepository repository;
+    private final EventoRepository eventoRepository;
+    private final MembroRepository membroRepository;
+    private final DepartamentoRepository departamentoRepository;
+    private final FuncaoRepository funcaoRepository;
+    private final InscricaoEventoRepository inscricaoEventoRepository;
 
+    @Transactional(readOnly = true)
+    public List<EventoResponse> listarEventos(Long membroId, boolean apenasMeusDepartamentos) {
+        return eventoRepository.findAll()
+                .stream()
+                .filter(ev -> {
+                    if (!apenasMeusDepartamentos || membroId == null) return true;
+                    if (ev.getDepartamento() == null) return true; // Evento para igreja toda
+                    return ev.getDepartamento().getMembros().stream()
+                            .anyMatch(m -> m.getId().equals(membroId));
+                })
+                .map(ev -> toResponse(ev, membroId))
+                .toList();
+    }
+
+    @Transactional
     public EventoResponse criar(EventoRequest req) {
-        validarData(req.dataEvento());
-        Evento evento = new Evento();
-        preencher(evento, req);
-        evento.setStatus(StatusEvento.AGENDADO);
-        return EventoResponse.from(repository.save(evento));
+        Departamento depto = req.departamentoId() != null
+                ? departamentoRepository.findById(req.departamentoId()).orElse(null)
+                : null;
+
+        Funcao funcao = req.funcaoId() != null
+                ? funcaoRepository.findById(req.funcaoId()).orElse(null)
+                : null;
+
+        Evento evento = Evento.builder()
+                .titulo(req.titulo())
+                .descricao(req.descricao())
+                .dataHora(req.dataHora() != null ? req.dataHora() : LocalDateTime.now().plusDays(2))
+                .local(req.local() != null ? req.local() : "Templo Principal")
+                .departamento(depto)
+                .funcao(funcao)
+                .status(StatusEvento.AGENDADO)
+                .build();
+
+        return toResponse(eventoRepository.save(evento), null);
     }
 
-    public List<EventoResponse> listar(TipoEvento tipo, StatusEvento status) {
-        List<Evento> eventos;
-        if (tipo != null && status != null) {
-            eventos = repository.findByTipoAndStatus(tipo, status);
-        } else if (tipo != null) {
-            eventos = repository.findByTipo(tipo);
-        } else if (status != null) {
-            eventos = repository.findByStatus(status);
-        } else {
-            eventos = repository.findAll();
+    @Transactional
+    public void inscreverMembro(Long eventoId, Long membroId) {
+        if (inscricaoEventoRepository.existsByEventoIdAndMembroId(eventoId, membroId)) {
+            return; // Já está inscrito
         }
-        return eventos.stream().map(EventoResponse::from).toList();
-    }
-
-    public EventoResponse buscarPorId(Long id) {
-        return EventoResponse.from(buscarEntidade(id));
-    }
-
-    public EventoResponse atualizar(Long id, EventoRequest req) {
-        validarData(req.dataEvento());
-        Evento evento = buscarEntidade(id);
-        preencher(evento, req);
-        return EventoResponse.from(repository.save(evento));
-    }
-
-    public EventoResponse cancelar(Long id) {
-        Evento evento = buscarEntidade(id);
-        evento.setStatus(StatusEvento.CANCELADO);
-        return EventoResponse.from(repository.save(evento));
-    }
-
-    public void excluir(Long id) {
-        // RN-11: quando a Escala existir, bloquear a exclusão de evento que tem escalas
-        Evento evento = buscarEntidade(id);
-        repository.delete(evento);
-    }
-
-    public Evento buscarEntidade(Long id) {
-        return repository.findById(id)
+        Evento evento = eventoRepository.findById(eventoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Evento não encontrado."));
+        Membro membro = membroRepository.findById(membroId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Membro não encontrado."));
+
+        inscricaoEventoRepository.save(InscricaoEvento.builder()
+                .evento(evento)
+                .membro(membro)
+                .dataConfirmacao(LocalDateTime.now())
+                .build());
     }
 
-    private void preencher(Evento evento, EventoRequest req) {
-        evento.setTitulo(req.titulo());
-        evento.setDescricao(req.descricao());
-        evento.setDataEvento(req.dataEvento());
-        evento.setHorario(req.horario());
-        evento.setLocal(req.local());
-        evento.setTipo(req.tipo());
-        evento.setCapacidade(req.capacidade());
+    @Transactional
+    public void cancelarInscricao(Long eventoId, Long membroId) {
+        inscricaoEventoRepository.findByEventoIdAndMembroId(eventoId, membroId)
+                .ifPresent(inscricaoEventoRepository::delete);
     }
 
-    private void validarData(LocalDate dataEvento) {
-        // RN-02: não é permitido cadastrar ou atualizar evento com data anterior à atual
-        if (dataEvento.isBefore(LocalDate.now())) {
-            throw new RegraDeNegocioException("A data do evento não pode ser anterior à data atual.");
+    @Transactional(readOnly = true)
+    public List<InscritoResumoResponse> listarInscritos(Long eventoId) {
+        return inscricaoEventoRepository.findByEventoId(eventoId)
+                .stream()
+                .map(insc -> new InscritoResumoResponse(
+                        insc.getMembro().getId(),
+                        insc.getMembro().getNome(),
+                        insc.getEvento().getDepartamento() != null ? insc.getEvento().getDepartamento().getNome() : "Igreja toda",
+                        insc.getEvento().getFuncao() != null ? insc.getEvento().getFuncao().getNome() : "Membro",
+                        insc.getDataConfirmacao()
+                ))
+                .toList();
+    }
+
+    private EventoResponse toResponse(Evento ev, Long membroId) {
+        String publico = "Igreja toda";
+        if (ev.getDepartamento() != null && ev.getFuncao() != null) {
+            publico = ev.getDepartamento().getNome() + " · " + ev.getFuncao().getNome();
+        } else if (ev.getDepartamento() != null) {
+            publico = ev.getDepartamento().getNome();
         }
+
+        int total = inscricaoEventoRepository.countByEventoId(ev.getId());
+        boolean inscrito = membroId != null && inscricaoEventoRepository.existsByEventoIdAndMembroId(ev.getId(), membroId);
+
+        return new EventoResponse(
+                ev.getId(),
+                ev.getTitulo(),
+                ev.getDescricao(),
+                ev.getDataHora(),
+                ev.getLocal(),
+                publico,
+                ev.getDepartamento() != null ? ev.getDepartamento().getId() : null,
+                ev.getFuncao() != null ? ev.getFuncao().getId() : null,
+                total,
+                inscrito
+        );
     }
 }
