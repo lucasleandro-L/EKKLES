@@ -1,5 +1,6 @@
 package com.example.ekkles.feature.auth
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,9 +25,13 @@ fun AuthScreen(
     viewModel: AuthViewModel,
     onAuthSuccess: (LoginResponse) -> Unit
 ) {
-    var isCadastro by remember { mutableStateOf(false) }
+    var modoCadastro by remember { mutableStateOf(false) }
+
+    var nome by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var telefone by remember { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
     var senhaVisivel by remember { mutableStateOf(false) }
-    val state = viewModel.uiState
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -48,28 +53,30 @@ fun AuthScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (isCadastro) "Crie sua conta na comunidade" else "Gestão de Igrejas",
+                text = if (modoCadastro) "Crie sua conta na comunidade" else "Gestão de Igrejas",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            if (isCadastro) {
-                OutlinedTextField(
-                    value = state.nome,
-                    onValueChange = viewModel::onNomeChange,
-                    label = { Text("Nome completo") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(14.dp))
+            AnimatedVisibility(visible = modoCadastro) {
+                Column {
+                    OutlinedTextField(
+                        value = nome,
+                        onValueChange = { nome = it; viewModel.limparErro() },
+                        label = { Text("Nome completo") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
             }
 
             OutlinedTextField(
-                value = state.email,
-                onValueChange = viewModel::onEmailChange,
+                value = email,
+                onValueChange = { email = it; viewModel.limparErro() },
                 label = { Text("E-mail") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
@@ -77,24 +84,26 @@ fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (isCadastro) {
-                Spacer(modifier = Modifier.height(14.dp))
-                OutlinedTextField(
-                    value = state.telefone,
-                    onValueChange = viewModel::onTelefoneChange,
-                    label = { Text("Telefone / WhatsApp") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            AnimatedVisibility(visible = modoCadastro) {
+                Column {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedTextField(
+                        value = telefone,
+                        onValueChange = { telefone = it; viewModel.limparErro() },
+                        label = { Text("Telefone / WhatsApp") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
             OutlinedTextField(
-                value = state.senha,
-                onValueChange = viewModel::onSenhaChange,
+                value = senha,
+                onValueChange = { senha = it; viewModel.limparErro() },
                 label = { Text("Senha") },
                 singleLine = true,
                 visualTransformation = if (senhaVisivel) VisualTransformation.None else PasswordVisualTransformation(),
@@ -102,7 +111,7 @@ fun AuthScreen(
                     IconButton(onClick = { senhaVisivel = !senhaVisivel }) {
                         Icon(
                             imageVector = if (senhaVisivel) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-                            contentDescription = "Alternar visibilidade da senha"
+                            contentDescription = "Alternar senha"
                         )
                     }
                 },
@@ -110,10 +119,10 @@ fun AuthScreen(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (state.erro != null) {
+            if (viewModel.mensagemErro != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = state.erro,
+                    text = viewModel.mensagemErro!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -123,19 +132,19 @@ fun AuthScreen(
 
             Button(
                 onClick = {
-                    if (isCadastro) {
-                        viewModel.fazerCadastro(onSucesso = onAuthSuccess)
+                    if (modoCadastro) {
+                        viewModel.cadastrar(nome, email, telefone, senha, onAuthSuccess)
                     } else {
-                        viewModel.fazerLogin(onSucesso = onAuthSuccess)
+                        viewModel.login(email, senha, onAuthSuccess)
                     }
                 },
-                enabled = !state.isLoading,
+                enabled = !viewModel.carregando,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                if (state.isLoading) {
+                if (viewModel.carregando) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
                         color = MaterialTheme.colorScheme.onPrimary,
@@ -143,7 +152,7 @@ fun AuthScreen(
                     )
                 } else {
                     Text(
-                        text = if (isCadastro) "Cadastrar" else "Entrar",
+                        text = if (modoCadastro) "Cadastrar" else "Entrar",
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -153,12 +162,12 @@ fun AuthScreen(
 
             TextButton(
                 onClick = {
-                    isCadastro = !isCadastro
+                    modoCadastro = !modoCadastro
                     viewModel.limparErro()
                 }
             ) {
                 Text(
-                    text = if (isCadastro) "Já tem uma conta? Entrar" else "Não tem uma conta? Cadastre-se",
+                    text = if (modoCadastro) "Já tem uma conta? Entrar" else "Não tem uma conta? Cadastre-se",
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )

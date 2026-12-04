@@ -12,113 +12,92 @@ import com.example.ekkles.data.dto.LoginResponse
 import com.example.ekkles.data.dto.RegisterRequest
 import kotlinx.coroutines.launch
 
-data class LoginUiState(
-    val nome: String = "",
-    val email: String = "",
-    val telefone: String = "",
-    val senha: String = "",
-    val isLoading: Boolean = false,
-    val erro: String? = null
-)
-
 class AuthViewModel(
-    private val api: EkklesApiService,
+    private val apiService: EkklesApiService,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
-    var uiState by mutableStateOf(LoginUiState())
+    var carregando by mutableStateOf(false)
         private set
 
-    fun onNomeChange(novoNome: String) {
-        uiState = uiState.copy(nome = novoNome, erro = null)
-    }
-
-    fun onEmailChange(novoEmail: String) {
-        uiState = uiState.copy(email = novoEmail, erro = null)
-    }
-
-    fun onTelefoneChange(novoTelefone: String) {
-        uiState = uiState.copy(telefone = novoTelefone, erro = null)
-    }
-
-    fun onSenhaChange(novaSenha: String) {
-        uiState = uiState.copy(senha = novaSenha, erro = null)
-    }
+    var mensagemErro by mutableStateOf<String?>(null)
+        private set
 
     fun limparErro() {
-        uiState = uiState.copy(erro = null)
+        mensagemErro = null
     }
 
-    fun fazerLogin(onSucesso: (LoginResponse) -> Unit) {
-        if (uiState.email.isBlank() || uiState.senha.isBlank()) {
-            uiState = uiState.copy(erro = "Preencha e-mail e senha.")
+    fun login(
+        email: String,
+        senha: String,
+        onAuthSuccess: (LoginResponse) -> Unit
+    ) {
+        if (email.isBlank() || senha.isBlank()) {
+            mensagemErro = "Preencha e-mail e senha."
             return
         }
 
-        viewModelScope.launch {
-            uiState = uiState.copy(isLoading = true, erro = null)
-            try {
-                val response = api.login(
-                    LoginRequest(
-                        email = uiState.email.trim(),
-                        senha = uiState.senha
-                    )
-                )
+        carregando = true
+        mensagemErro = null
 
+        viewModelScope.launch {
+            try {
+                val response = apiService.login(
+                    LoginRequest(email = email.trim(), senha = senha)
+                )
                 if (response.isSuccessful && response.body() != null) {
                     val dados = response.body()!!
                     sessionManager.salvarSessao(dados)
-                    uiState = uiState.copy(isLoading = false)
-                    onSucesso(dados)
+                    onAuthSuccess(dados)
                 } else {
-                    uiState = uiState.copy(
-                        isLoading = false,
-                        erro = "E-mail ou senha inválidos (${response.code()})."
-                    )
+                    mensagemErro = "E-mail ou senha inválidos (${response.code()})."
                 }
             } catch (e: Exception) {
-                uiState = uiState.copy(
-                    isLoading = false,
-                    erro = "Sem conexão com o servidor. Aguarde alguns segundos e tente novamente."
-                )
+                mensagemErro = "Sem conexão com o servidor. Aguarde alguns segundos e tente novamente."
+            } finally {
+                carregando = false
             }
         }
     }
 
-    fun fazerCadastro(onSucesso: (LoginResponse) -> Unit) {
-        if (uiState.nome.isBlank() || uiState.email.isBlank() || uiState.senha.isBlank()) {
-            uiState = uiState.copy(erro = "Preencha nome, e-mail e senha.")
+    fun cadastrar(
+        nome: String,
+        email: String,
+        telefone: String,
+        senha: String,
+        onAuthSuccess: (LoginResponse) -> Unit
+    ) {
+        if (nome.isBlank() || email.isBlank() || senha.length < 6) {
+            mensagemErro = "Preencha nome, e-mail válido e senha (mín. 6 caracteres)."
             return
         }
 
+        carregando = true
+        mensagemErro = null
+
         viewModelScope.launch {
-            uiState = uiState.copy(isLoading = true, erro = null)
             try {
-                val response = api.cadastrar(
+                val response = apiService.cadastrar(
                     RegisterRequest(
-                        nome = uiState.nome.trim(),
-                        email = uiState.email.trim(),
-                        telefone = uiState.telefone.trim().ifBlank { null },
-                        senha = uiState.senha
+                        nome = nome.trim(),
+                        email = email.trim(),
+                        telefone = telefone.trim().ifBlank { null },
+                        senha = senha
                     )
                 )
-
                 if (response.isSuccessful && response.body() != null) {
                     val dados = response.body()!!
                     sessionManager.salvarSessao(dados)
-                    uiState = uiState.copy(isLoading = false)
-                    onSucesso(dados)
+                    onAuthSuccess(dados)
+                } else if (response.code() == 409) {
+                    mensagemErro = "Este e-mail ou telefone já está cadastrado."
                 } else {
-                    uiState = uiState.copy(
-                        isLoading = false,
-                        erro = "Erro ao cadastrar (${response.code()}). Verifique os dados ou se o e-mail já existe."
-                    )
+                    mensagemErro = "Erro ao cadastrar (${response.code()}). Verifique os dados."
                 }
             } catch (e: Exception) {
-                uiState = uiState.copy(
-                    isLoading = false,
-                    erro = "Sem conexão com o servidor. Aguarde alguns segundos e tente novamente."
-                )
+                mensagemErro = "Sem conexão com o servidor. Aguarde alguns segundos e tente novamente."
+            } finally {
+                carregando = false
             }
         }
     }

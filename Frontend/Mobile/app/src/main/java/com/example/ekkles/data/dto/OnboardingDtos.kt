@@ -8,19 +8,27 @@ data class CadastroRequest(
 )
 
 data class CriarIgrejaRequest(
-    val nome: String,
+    val nomeIgreja: String,
     val cidadeEstado: String,
-    val adminTelefone: String
+    val nomeAdmin: String,
+    val telefoneAdmin: String,
+    val emailAdmin: String? = null,
+    val senhaAdmin: String? = null
 )
 
 data class EntrarIgrejaRequest(
-    val codigoConvite: String
+    val codigoConvite: String,
+    val usuarioId: Long? = null
 )
 
 data class IgrejaResponse(
     val id: Long,
-    val nome: String,
+    val nome: String? = null,
+    val nomeIgreja: String? = null,
     val cidadeEstado: String? = null,
     val codigoConvite: String,
-    val adminTelefone: String? = null
-)
+    val adminTelefone: String? = null,
+    val adminUsuarioId: Long? = null
+) {
+    fun nomeExibicao(): String = nome ?: nomeIgreja ?: "Igreja"
+}

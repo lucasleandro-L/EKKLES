@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SemIgrejaScreen(
+    usuarioId: Long?,
     nomeUsuario: String,
     telefonePadrao: String,
     apiService: EkklesApiService,
@@ -84,7 +85,6 @@ fun SemIgrejaScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Seletor de modo (Entrar vs Criar)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = abaSelecionada == 0,
@@ -148,11 +148,21 @@ fun SemIgrejaScreen(
                                     carregando = true
                                     erro = null
                                     try {
-                                        val res = apiService.entrarIgreja(EntrarIgrejaRequest(codigoConvite.trim()))
+                                        val res = apiService.entrarIgreja(
+                                            EntrarIgrejaRequest(
+                                                codigoConvite = codigoConvite.trim(),
+                                                usuarioId = usuarioId
+                                            )
+                                        )
                                         if (res.isSuccessful && res.body() != null) {
                                             onIgrejaVinculada(res.body()!!, false)
                                         } else {
-                                            erro = "Código inválido ou não encontrado (${res.code()})."
+                                            val detalheErro = res.errorBody()?.string().orEmpty()
+                                            erro = if (detalheErro.isNotBlank()) {
+                                                "Erro (${res.code()}): $detalheErro"
+                                            } else {
+                                                "Código inválido ou não encontrado (${res.code()})."
+                                            }
                                         }
                                     } catch (e: Exception) {
                                         erro = "Erro de rede: ${e.localizedMessage}"
@@ -231,15 +241,21 @@ fun SemIgrejaScreen(
                                     try {
                                         val res = apiService.criarIgreja(
                                             CriarIgrejaRequest(
-                                                nome = nomeIgreja.trim(),
+                                                nomeIgreja = nomeIgreja.trim(),
                                                 cidadeEstado = cidadeEstado.trim(),
-                                                adminTelefone = adminTelefone.trim()
+                                                nomeAdmin = nomeUsuario.trim(),
+                                                telefoneAdmin = adminTelefone.trim()
                                             )
                                         )
                                         if (res.isSuccessful && res.body() != null) {
                                             onIgrejaVinculada(res.body()!!, true)
                                         } else {
-                                            erro = "Não foi possível criar a igreja (${res.code()})."
+                                            val detalheErro = res.errorBody()?.string().orEmpty()
+                                            erro = if (detalheErro.isNotBlank()) {
+                                                "Erro (${res.code()}): $detalheErro"
+                                            } else {
+                                                "Não foi possível criar a igreja (${res.code()})."
+                                            }
                                         }
                                     } catch (e: Exception) {
                                         erro = "Erro de rede: ${e.localizedMessage}"
