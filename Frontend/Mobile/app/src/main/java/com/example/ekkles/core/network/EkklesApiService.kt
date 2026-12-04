@@ -11,7 +11,7 @@ interface EkklesApiService {
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
     @POST("api/v1/auth/register")
-    suspend fun cadastrar(@Body request: CadastroRequest): Response<LoginResponse>
+    suspend fun cadastrar(@Body request: RegisterRequest): Response<LoginResponse>
 
     @POST("api/igrejas")
     suspend fun criarIgreja(@Body request: CriarIgrejaRequest): Response<IgrejaResponse>

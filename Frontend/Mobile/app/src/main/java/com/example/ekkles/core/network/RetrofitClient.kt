@@ -7,7 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object RetrofitClient {
     // 10.0.2.2 aponta para o localhost:8080 do seu computador no emulador Android
-    private const val BASE_URL = "http://192.168.0.178:8080/"
+    private const val BASE_URL = "https://ekkles.onrender.com/"
 
     fun create(tokenProvider: () -> String? = { null }): EkklesApiService {
         val logging = HttpLoggingInterceptor().apply {

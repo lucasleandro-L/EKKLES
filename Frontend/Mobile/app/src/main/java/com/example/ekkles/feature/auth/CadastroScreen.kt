@@ -6,7 +6,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,8 +19,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.ekkles.core.network.EkklesApiService
 import com.example.ekkles.core.storage.SessionManager
-import com.example.ekkles.data.dto.CadastroRequest
 import com.example.ekkles.data.dto.LoginResponse
+import com.example.ekkles.data.dto.RegisterRequest
 import kotlinx.coroutines.launch
 
 @Composable
@@ -27,15 +28,16 @@ fun CadastroScreen(
     apiService: EkklesApiService,
     sessionManager: SessionManager,
     onCadastroSucesso: (LoginResponse) -> Unit,
-    onVoltarLogin: () -> Unit
+    onVoltarParaLogin: () -> Unit
 ) {
     var nome by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var telefone by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
     var senhaVisivel by remember { mutableStateOf(false) }
+
     var carregando by remember { mutableStateOf(false) }
-    var erro by remember { mutableStateOf<String?>(null) }
+    var mensagemErro by remember { mutableStateOf<String?>(null) }
 
     val scope = rememberCoroutineScope()
 
@@ -46,32 +48,30 @@ fun CadastroScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Criar conta",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
+                text = "EKKLES",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Preencha seus dados para acessar sua igreja no EKKLES.",
+                text = "Crie sua conta na comunidade",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             OutlinedTextField(
                 value = nome,
-                onValueChange = { nome = it; erro = null },
+                onValueChange = { nome = it; mensagemErro = null },
                 label = { Text("Nome completo") },
-                leadingIcon = { Icon(Icons.Rounded.Person, null) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -81,11 +81,10 @@ fun CadastroScreen(
 
             OutlinedTextField(
                 value = email,
-                onValueChange = { email = it; erro = null },
+                onValueChange = { email = it; mensagemErro = null },
                 label = { Text("E-mail") },
-                leadingIcon = { Icon(Icons.Rounded.Email, null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -94,12 +93,10 @@ fun CadastroScreen(
 
             OutlinedTextField(
                 value = telefone,
-                onValueChange = { telefone = it; erro = null },
-                label = { Text("Telefone (WhatsApp)") },
-                placeholder = { Text("81999999999") },
-                leadingIcon = { Icon(Icons.Rounded.Phone, null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                onValueChange = { telefone = it; mensagemErro = null },
+                label = { Text("Telefone / WhatsApp") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -108,27 +105,26 @@ fun CadastroScreen(
 
             OutlinedTextField(
                 value = senha,
-                onValueChange = { senha = it; erro = null },
+                onValueChange = { senha = it; mensagemErro = null },
                 label = { Text("Senha") },
-                leadingIcon = { Icon(Icons.Rounded.Lock, null) },
+                singleLine = true,
+                visualTransformation = if (senhaVisivel) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { senhaVisivel = !senhaVisivel }) {
                         Icon(
-                            if (senhaVisivel) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = null
+                            imageVector = if (senhaVisivel) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            contentDescription = "Alternar visibilidade da senha"
                         )
                     }
                 },
-                visualTransformation = if (senhaVisivel) VisualTransformation.None else PasswordVisualTransformation(),
-                singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (erro != null) {
+            if (mensagemErro != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = erro!!,
+                    text = mensagemErro!!,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -139,37 +135,40 @@ fun CadastroScreen(
             Button(
                 onClick = {
                     if (nome.isBlank() || email.isBlank() || senha.isBlank()) {
-                        erro = "Preencha nome, e-mail e senha."
+                        mensagemErro = "Preencha nome, e-mail e senha."
                         return@Button
                     }
+
+                    carregando = true
+                    mensagemErro = null
+
                     scope.launch {
-                        carregando = true
-                        erro = null
                         try {
                             val response = apiService.cadastrar(
-                                CadastroRequest(
+                                request = RegisterRequest(
                                     nome = nome.trim(),
                                     email = email.trim(),
-                                    telefone = telefone.trim(),
+                                    telefone = telefone.trim().ifBlank { null },
                                     senha = senha
                                 )
                             )
+
                             if (response.isSuccessful && response.body() != null) {
                                 val dados = response.body()!!
                                 sessionManager.salvarSessao(dados)
                                 onCadastroSucesso(dados)
                             } else {
-                                erro = "Não foi possível cadastrar (${response.code()}). Verifique os dados."
+                                mensagemErro = "Erro ao cadastrar (${response.code()}). Verifique os dados."
                             }
                         } catch (e: Exception) {
-                            erro = "Falha de conexão com o servidor: ${e.localizedMessage}"
+                            mensagemErro = "Sem conexão com o servidor. Tente novamente."
                         } finally {
                             carregando = false
                         }
                     }
                 },
                 enabled = !carregando,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -181,24 +180,18 @@ fun CadastroScreen(
                         strokeWidth = 2.dp
                     )
                 } else {
-                    Text("Criar minha conta", fontWeight = FontWeight.Bold)
+                    Text("Cadastrar", fontWeight = FontWeight.Bold)
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            TextButton(onClick = onVoltarParaLogin) {
                 Text(
-                    text = "Já possui conta?",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "Já tem uma conta? Entrar",
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
                 )
-                TextButton(onClick = onVoltarLogin) {
-                    Text("Entrar", fontWeight = FontWeight.Bold)
-                }
             }
         }
     }
